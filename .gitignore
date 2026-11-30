@@ -1,0 +1,22 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+**/.env
+!**/.env.example
+
+# Personal / employee PII & credentials
+automation/config/employees.json
+*credentials*.json
+*.key
+*.pem
+
+# Runtime data & logs
+*.jsonl
+*.log
+*.sqlite
+*.sqlite-*
+node_modules/
+dist/
+.DS_Store
+Thumbs.db

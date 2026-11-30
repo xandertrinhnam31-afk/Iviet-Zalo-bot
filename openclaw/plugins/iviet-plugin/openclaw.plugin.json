@@ -1,0 +1,17 @@
+{
+  "id": "iviet",
+  "name": "iViet Workspace",
+  "description": "Live query tools for iViet Workspace (iviet.eu) tasks, schedules, and attendance.",
+  "version": "1.0.0",
+  "contracts": {
+    "tools": [
+      "iviet_my_brief",
+      "iviet_attendance_today"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

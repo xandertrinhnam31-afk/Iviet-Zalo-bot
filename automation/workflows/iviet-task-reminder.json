@@ -1,0 +1,154 @@
+{
+  "name": "iViet — Nhắc công việc & deadline Zalo (08:45 T2-T6 — Đợt 2)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "45 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "b1b2c3d4-0001-4000-8000-000000000001",
+      "name": "08:45 T2-T6 (Nhắc việc)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [160, 240]
+    },
+    {
+      "parameters": {},
+      "id": "b1b2c3d4-0001-4000-8000-000000000002",
+      "name": "Test thủ công Nhắc việc",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [160, 400]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.IVIET_TASKS_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "b1b2c3d4-0001-4000-8000-000000000003",
+      "name": "Lấy công việc từ iviet.eu",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [420, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\n\nconst raw = $input.first().json || {};\nif (raw.isHoliday) return [];\n\nconst assignees = raw.assignees || [];\nlet mapList = [];\ntry {\n  mapList = JSON.parse(fs.readFileSync('/data/iviet/config/employees.json', 'utf8')).employees || [];\n} catch {\n  mapList = [];\n}\n\nconst norm = (s) => String(s || '').normalize('NFC').trim().toLowerCase().replace(/\\s+/g, ' ');\nconst byId = new Map(mapList.filter((e) => e.ivietId != null).map((e) => [String(e.ivietId), e]));\nconst byEmail = new Map(mapList.filter((e) => e.email).map((e) => [norm(e.email), e]));\nconst byName = new Map(mapList.map((e) => [norm(e.name), e]));\n\nconst fmtTask = (t) => `• [${t.project}] ${t.title} (Hạn: ${t.due || '—'})`;\nconst capList = (arr, max = 4) => {\n  const lines = arr.slice(0, max).map(fmtTask);\n  if (arr.length > max) lines.push(`  ... và ${arr.length - max} việc khác`);\n  return lines;\n};\n\nconst out = [];\nfor (const a of assignees) {\n  const emp = (a.id != null ? byId.get(String(a.id)) : null)\n    || (a.email ? byEmail.get(norm(a.email)) : null)\n    || byName.get(norm(a.name));\n  if (!emp || emp.active === false || !emp.zaloUserId) continue;\n\n  const sections = [];\n  if ((a.dueToday || []).length) {\n    sections.push(`🟡 Đến hạn HÔM NAY (${a.dueToday.length}):\\n` + capList(a.dueToday).join('\\n'));\n  }\n  if ((a.overdue || []).length) {\n    sections.push(`🔴 Đang trễ hạn (${a.overdue.length}):\\n` + capList(a.overdue).join('\\n'));\n  }\n  if ((a.dueSoon || []).length) {\n    sections.push(`🔵 Sắp đến hạn 2 ngày tới (${a.dueSoon.length}):\\n` + capList(a.dueSoon).join('\\n'));\n  }\n  if (!sections.length) continue;\n\n  const shortName = String(a.name || '').trim().split(/\\s+/).pop() || a.name;\n  const message = [\n    `📋 Chào ${shortName}, tổng hợp đầu việc cần chú ý hôm nay (${raw.date || ''}):`,\n    '',\n    ...sections,\n    '',\n    '🔗 Xem chi tiết & cập nhật tiến độ: https://iviet.eu'\n  ].join('\\n');\n\n  out.push({\n    json: {\n      target: emp.zaloUserId,\n      isGroup: false,\n      employeeName: a.name,\n      message\n    }\n  });\n}\n\nreturn out;"
+      },
+      "id": "b1b2c3d4-0001-4000-8000-000000000004",
+      "name": "Tổng hợp việc theo từng người",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 320]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "b1b2c3d4-0001-4000-8000-000000000005",
+      "name": "Gửi lần lượt từng người",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [940, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ZALO_BRIDGE_URL + '/send' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: $json.target, isGroup: false, employeeName: $json.employeeName, message: $json.message }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "b1b2c3d4-0001-4000-8000-000000000006",
+      "name": "Gửi DM nhắc công việc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 320]
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "b1b2c3d4-0001-4000-8000-000000000007",
+      "name": "Chờ 3s (tránh rate limit)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1440, 320]
+    }
+  ],
+  "connections": {
+    "08:45 T2-T6 (Nhắc việc)": {
+      "main": [
+        [{ "node": "Lấy công việc từ iviet.eu", "type": "main", "index": 0 }]
+      ]
+    },
+    "Test thủ công Nhắc việc": {
+      "main": [
+        [{ "node": "Lấy công việc từ iviet.eu", "type": "main", "index": 0 }]
+      ]
+    },
+    "Lấy công việc từ iviet.eu": {
+      "main": [
+        [{ "node": "Tổng hợp việc theo từng người", "type": "main", "index": 0 }]
+      ]
+    },
+    "Tổng hợp việc theo từng người": {
+      "main": [
+        [{ "node": "Gửi lần lượt từng người", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gửi lần lượt từng người": {
+      "main": [
+        [],
+        [{ "node": "Gửi DM nhắc công việc", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gửi DM nhắc công việc": {
+      "main": [
+        [{ "node": "Chờ 3s (tránh rate limit)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Chờ 3s (tránh rate limit)": {
+      "main": [
+        [{ "node": "Gửi lần lượt từng người", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "active": false
+}

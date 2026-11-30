@@ -1,0 +1,521 @@
+{
+  "id": "wzMEpjM2y1O82Y1n",
+  "name": "iViet — Nhắc chấm công Zalo DM (Check-in 08:00/08:35 + Check-out 17:30/17:45)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "08:00 T2-T6 (Nhắc DM Check-in)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [160, 140]
+    },
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "Test thủ công 08:00",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [160, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.IVIET_ATTENDANCE_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000005",
+      "name": "Lấy dữ liệu chấm công (08:00)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 220]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\n\nconst raw = $input.first().json || {};\nif (raw.isHoliday) return [];\n\nconst records = Array.isArray(raw) ? raw : (raw.records || raw.data || []);\nconst startTime = raw.workHours?.start || '08:30';\n\nlet mapList = [];\ntry {\n  mapList = JSON.parse(fs.readFileSync('/data/iviet/config/employees.json', 'utf8')).employees || [];\n} catch {\n  mapList = [];\n}\n\nconst norm = (s) => String(s || '').normalize('NFC').trim().toLowerCase().replace(/\\s+/g, ' ');\nconst byId = new Map(mapList.filter((e) => e.ivietId != null).map((e) => [String(e.ivietId), e]));\nconst byEmail = new Map(mapList.filter((e) => e.email).map((e) => [norm(e.email), e]));\nconst byName = new Map(mapList.map((e) => [norm(e.name), e]));\n\nconst results = [];\nfor (const rec of records) {\n  const name = rec.name || rec.fullName || '';\n  const checkIn = rec.checkIn ?? rec.in_t ?? null;\n  const status = String(rec.status || '').trim();\n  const onLeave = Boolean(rec.onLeave || /nghỉ phép|công tác|đi dạy|leave/i.test(status));\n\n  // Bỏ qua người đã check-in sớm trước 08:00 hoặc đang nghỉ phép/công tác\n  const notCheckedIn = (!checkIn || checkIn === '—' || checkIn === '-') && !onLeave;\n  if (!notCheckedIn) continue;\n\n  const emp = (rec.id != null ? byId.get(String(rec.id)) : null)\n    || (rec.email ? byEmail.get(norm(rec.email)) : null)\n    || byName.get(norm(name));\n\n  if (!emp || emp.active === false || !emp.zaloUserId) continue;\n\n  const shortName = name.trim().split(/\\s+/).pop() || name;\n  const message = [\n    `☀️ Chào buổi sáng ${shortName}!`,\n    `⏰ Nhắc bạn nhớ Check-in trên iviet.eu trước ${startTime} để tính đủ công nhé:`,\n    '• Tại VP: bật GPS + chụp ảnh khuôn mặt (bán kính 100m).',\n    '• Công tác / sự kiện ngoài: vẫn bấm Check-in + ghi chú & ảnh tại chỗ.',\n    '🔗 https://iviet.eu'\n  ].join('\\n');\n\n  results.push({\n    json: { target: emp.zaloUserId, isGroup: false, employeeName: name, message }\n  });\n}\n\nreturn results;"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000003",
+      "name": "Lọc & Soạn DM 08:00",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [640, 220]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000006",
+      "name": "Gửi lần lượt (08:00)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [880, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ZALO_BRIDGE_URL + '/send' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: $json.target, isGroup: false, employeeName: $json.employeeName, message: $json.message }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000004",
+      "name": "Gửi DM Check-in (08:00)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 220]
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000007",
+      "name": "Chờ 3s (08:00)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1380, 220]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "35 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000001",
+      "name": "08:35 T2-T6 (Soát chưa Check-in)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [160, 520]
+    },
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Test thủ công 08:35",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [160, 680]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.IVIET_ATTENDANCE_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000003",
+      "name": "Lấy dữ liệu chấm công (08:35)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 600]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\n\nconst raw = $input.first().json || {};\nif (raw.isHoliday) return [];\n\nconst records = Array.isArray(raw) ? raw : (raw.records || raw.data || []);\nconst startTime = raw.workHours?.start || '08:30';\n\nlet mapList = [];\ntry {\n  mapList = JSON.parse(fs.readFileSync('/data/iviet/config/employees.json', 'utf8')).employees || [];\n} catch {\n  mapList = [];\n}\n\nconst norm = (s) => String(s || '').normalize('NFC').trim().toLowerCase().replace(/\\s+/g, ' ');\nconst byId = new Map(mapList.filter((e) => e.ivietId != null).map((e) => [String(e.ivietId), e]));\nconst byEmail = new Map(mapList.filter((e) => e.email).map((e) => [norm(e.email), e]));\nconst byName = new Map(mapList.map((e) => [norm(e.name), e]));\n\nconst results = [];\nconst unmapped = [];\n\nfor (const rec of records) {\n  const name = rec.name || rec.fullName || '';\n  const checkIn = rec.checkIn ?? rec.in_t ?? null;\n  const status = String(rec.status || '').trim();\n  const onLeave = Boolean(rec.onLeave || /nghỉ phép|công tác|đi dạy|leave/i.test(status));\n\n  const notCheckedIn = (!checkIn || checkIn === '—' || checkIn === '-') && !onLeave;\n  if (!notCheckedIn) continue;\n\n  const emp = (rec.id != null ? byId.get(String(rec.id)) : null)\n    || (rec.email ? byEmail.get(norm(rec.email)) : null)\n    || byName.get(norm(name));\n\n  if (emp && emp.active === false) continue;\n\n  if (emp && emp.zaloUserId) {\n    const shortName = name.trim().split(/\\s+/).pop() || name;\n    const message = [\n      `Chào ${shortName} 👋`,\n      `Đã qua ${startTime} nhưng hệ thống iviet.eu chưa thấy lượt Check-in hôm nay của bạn.`,\n      'Bạn nhớ vào chấm công (hoặc chấm công tác nếu đang làm việc ngoài văn phòng) nhé!',\n      '🔗 https://iviet.eu'\n    ].join('\\n');\n\n    results.push({\n      json: { target: emp.zaloUserId, isGroup: false, employeeName: name, message }\n    });\n  } else {\n    unmapped.push(name);\n  }\n}\n\nconst adminId = $env.ZALO_ADMIN_USER_ID || '';\nif (unmapped.length > 0 && adminId && !adminId.startsWith('ADMIN_')) {\n  results.push({\n    json: {\n      target: adminId,\n      isGroup: false,\n      employeeName: 'Admin Alert (Check-in)',\n      message: `⚠️ Có ${unmapped.length} nhân sự chưa check-in sau ${startTime} nhưng chưa có zaloUserId trong employees.json:\\n- ${unmapped.join('\\n- ')}`\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000004",
+      "name": "Lọc người chưa Check-in & Map Zalo ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [640, 600]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000005",
+      "name": "Gửi lần lượt (08:35)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [880, 600]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ZALO_BRIDGE_URL + '/send' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: $json.target, isGroup: false, employeeName: $json.employeeName, message: $json.message }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000006",
+      "name": "Gửi DM nhắc Check-in (08:35)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 600]
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000007",
+      "name": "Chờ 3s (08:35)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1380, 600]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 17 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000001",
+      "name": "17:30 T2-T6 (Nhắc DM Check-out)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [160, 920]
+    },
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0003-4000-8000-000000000002",
+      "name": "Test thủ công 17:30",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [160, 1080]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.IVIET_ATTENDANCE_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Lấy dữ liệu chấm công (17:30)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 1000]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\n\nconst raw = $input.first().json || {};\nif (raw.isHoliday) return [];\n\nconst records = Array.isArray(raw) ? raw : (raw.records || raw.data || []);\nconst endTime = raw.workHours?.end || '17:30';\n\nlet mapList = [];\ntry {\n  mapList = JSON.parse(fs.readFileSync('/data/iviet/config/employees.json', 'utf8')).employees || [];\n} catch {\n  mapList = [];\n}\n\nconst norm = (s) => String(s || '').normalize('NFC').trim().toLowerCase().replace(/\\s+/g, ' ');\nconst byId = new Map(mapList.filter((e) => e.ivietId != null).map((e) => [String(e.ivietId), e]));\nconst byEmail = new Map(mapList.filter((e) => e.email).map((e) => [norm(e.email), e]));\nconst byName = new Map(mapList.map((e) => [norm(e.name), e]));\n\nconst results = [];\nfor (const rec of records) {\n  const name = rec.name || rec.fullName || '';\n  const checkIn = rec.checkIn ?? rec.in_t ?? null;\n  const checkOut = rec.checkOut ?? rec.out_t ?? null;\n  const status = String(rec.status || '').trim();\n  const isDuty = /^công tác/i.test(status);\n\n  const hasCheckIn = Boolean(checkIn && checkIn !== '—' && checkIn !== '-');\n  const hasCheckOut = Boolean(checkOut && checkOut !== '—' && checkOut !== '-');\n  if (!hasCheckIn || hasCheckOut || rec.onLeave || isDuty) continue;\n\n  const emp = (rec.id != null ? byId.get(String(rec.id)) : null)\n    || (rec.email ? byEmail.get(norm(rec.email)) : null)\n    || byName.get(norm(name));\n  if (!emp || emp.active === false || !emp.zaloUserId) continue;\n\n  const shortName = name.trim().split(/\\s+/).pop() || name;\n  const message = [\n    `🌇 Hết giờ làm việc rồi ${shortName} ơi!`,\n    `⏰ Đã đến ${endTime} — bạn nhớ bấm Check-out trên iviet.eu trước khi ra về để tính đủ công nhé!`,\n    '🔗 https://iviet.eu'\n  ].join('\\n');\n\n  results.push({\n    json: { target: emp.zaloUserId, isGroup: false, employeeName: name, message }\n  });\n}\n\nreturn results;"
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000004",
+      "name": "Lọc & Soạn DM 17:30",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [640, 1000]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000006",
+      "name": "Gửi lần lượt (17:30)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [880, 1000]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ZALO_BRIDGE_URL + '/send' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: $json.target, isGroup: false, employeeName: $json.employeeName, message: $json.message }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000005",
+      "name": "Gửi DM Check-out (17:30)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 1000]
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000007",
+      "name": "Chờ 3s (17:30)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1380, 1000]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "45 17 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000001",
+      "name": "17:45 T2-T6 (Soát chưa Check-out)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [160, 1300]
+    },
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0004-4000-8000-000000000002",
+      "name": "Test thủ công 17:45",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [160, 1460]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.IVIET_ATTENDANCE_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000003",
+      "name": "Lấy dữ liệu chấm công (17:45)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 1380]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\n\nconst raw = $input.first().json || {};\nif (raw.isHoliday) return [];\n\nconst records = Array.isArray(raw) ? raw : (raw.records || raw.data || []);\nconst endTime = raw.workHours?.end || '17:30';\n\nlet mapList = [];\ntry {\n  mapList = JSON.parse(fs.readFileSync('/data/iviet/config/employees.json', 'utf8')).employees || [];\n} catch {\n  mapList = [];\n}\n\nconst norm = (s) => String(s || '').normalize('NFC').trim().toLowerCase().replace(/\\s+/g, ' ');\nconst byId = new Map(mapList.filter((e) => e.ivietId != null).map((e) => [String(e.ivietId), e]));\nconst byEmail = new Map(mapList.filter((e) => e.email).map((e) => [norm(e.email), e]));\nconst byName = new Map(mapList.map((e) => [norm(e.name), e]));\n\nconst results = [];\nconst unmapped = [];\n\nfor (const rec of records) {\n  const name = rec.name || rec.fullName || '';\n  const checkIn = rec.checkIn ?? rec.in_t ?? null;\n  const checkOut = rec.checkOut ?? rec.out_t ?? null;\n  const status = String(rec.status || '').trim();\n  const isDuty = /^công tác/i.test(status);\n\n  const hasCheckIn = Boolean(checkIn && checkIn !== '—' && checkIn !== '-');\n  const hasCheckOut = Boolean(checkOut && checkOut !== '—' && checkOut !== '-');\n  if (!hasCheckIn || hasCheckOut || rec.onLeave || isDuty) continue;\n\n  const emp = (rec.id != null ? byId.get(String(rec.id)) : null)\n    || (rec.email ? byEmail.get(norm(rec.email)) : null)\n    || byName.get(norm(name));\n\n  if (emp && emp.active === false) continue;\n\n  if (emp && emp.zaloUserId) {\n    const shortName = name.trim().split(/\\s+/).pop() || name;\n    const message = [\n      `Chào ${shortName} 👋`,\n      `Hôm nay bạn đã Check-in lúc ${checkIn} nhưng hệ thống iviet.eu chưa thấy lượt Check-out (sau ${endTime}).`,\n      'Bạn nhớ bấm Check-out trước khi về để được tính đủ công nhé!',\n      '🔗 https://iviet.eu'\n    ].join('\\n');\n\n    results.push({\n      json: { target: emp.zaloUserId, isGroup: false, employeeName: name, message }\n    });\n  } else {\n    unmapped.push(name);\n  }\n}\n\nconst adminId = $env.ZALO_ADMIN_USER_ID || '';\nif (unmapped.length > 0 && adminId && !adminId.startsWith('ADMIN_')) {\n  results.push({\n    json: {\n      target: adminId,\n      isGroup: false,\n      employeeName: 'Admin Alert (Check-out)',\n      message: `⚠️ Có ${unmapped.length} nhân sự đã Check-in nhưng chưa Check-out sau ${endTime} (chưa có zaloUserId trong employees.json):\\n- ${unmapped.join('\\n- ')}`\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Lọc người chưa Check-out & Map Zalo ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [640, 1380]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000005",
+      "name": "Gửi lần lượt (17:45)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [880, 1380]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ZALO_BRIDGE_URL + '/send' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $env.ZALO_BRIDGE_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: $json.target, isGroup: false, employeeName: $json.employeeName, message: $json.message }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000006",
+      "name": "Gửi DM nhắc Check-out (17:45)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 1380]
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000007",
+      "name": "Chờ 3s (17:45)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1380, 1380]
+    }
+  ],
+  "connections": {
+    "08:00 T2-T6 (Nhắc DM Check-in)": {
+      "main": [[{ "node": "Lấy dữ liệu chấm công (08:00)", "type": "main", "index": 0 }]]
+    },
+    "Test thủ công 08:00": {
+      "main": [[{ "node": "Lấy dữ liệu chấm công (08:00)", "type": "main", "index": 0 }]]
+    },
+    "Lấy dữ liệu chấm công (08:00)": {
+      "main": [[{ "node": "Lọc & Soạn DM 08:00", "type": "main", "index": 0 }]]
+    },
+    "Lọc & Soạn DM 08:00": {
+      "main": [[{ "node": "Gửi lần lượt (08:00)", "type": "main", "index": 0 }]]
+    },
+    "Gửi lần lượt (08:00)": {
+      "main": [[], [{ "node": "Gửi DM Check-in (08:00)", "type": "main", "index": 0 }]]
+    },
+    "Gửi DM Check-in (08:00)": {
+      "main": [[{ "node": "Chờ 3s (08:00)", "type": "main", "index": 0 }]]
+    },
+    "Chờ 3s (08:00)": {
+      "main": [[{ "node": "Gửi lần lượt (08:00)", "type": "main", "index": 0 }]]
+    },
+    "08:35 T2-T6 (Soát chưa Check-in)": {
+      "main": [[{ "node": "Lấy dữ liệu chấm công (08:35)", "type": "main", "index": 0 }]]
+    },
+    "Test thủ công 08:35": {
+      "main": [[{ "node": "Lấy dữ liệu chấm công (08:35)", "type": "main", "index": 0 }]]
+    },
+    "Lấy dữ liệu chấm công (08:35)": {
+      "main": [[{ "node": "Lọc người chưa Check-in & Map Zalo ID", "type": "main", "index": 0 }]]
+    },
+    "Lọc người chưa Check-in & Map Zalo ID": {
+      "main": [[{ "node": "Gửi lần lượt (08:35)", "type": "main", "index": 0 }]]
+    },
+    "Gửi lần lượt (08:35)": {
+      "main": [[], [{ "node": "Gửi DM nhắc Check-in (08:35)", "type": "main", "index": 0 }]]
+    },
+    "Gửi DM nhắc Check-in (08:35)": {
+      "main": [[{ "node": "Chờ 3s (08:35)", "type": "main", "index": 0 }]]
+    },
+    "Chờ 3s (08:35)": {
+      "main": [[{ "node": "Gửi lần lượt (08:35)", "type": "main", "index": 0 }]]
+    },
+    "17:30 T2-T6 (Nhắc DM Check-out)": {
+      "main": [[{ "node": "Lấy dữ liệu chấm công (17:30)", "type": "main", "index": 0 }]]
+    },
+    "Test thủ công 17:30": {
+      "main": [[{ "node": "Lấy dữ liệu chấm công (17:30)", "type": "main", "index": 0 }]]
+    },
+    "Lấy dữ liệu chấm công (17:30)": {
+      "main": [[{ "node": "Lọc & Soạn DM 17:30", "type": "main", "index": 0 }]]
+    },
+    "Lọc & Soạn DM 17:30": {
+      "main": [[{ "node": "Gửi lần lượt (17:30)", "type": "main", "index": 0 }]]
+    },
+    "Gửi lần lượt (17:30)": {
+      "main": [[], [{ "node": "Gửi DM Check-out (17:30)", "type": "main", "index": 0 }]]
+    },
+    "Gửi DM Check-out (17:30)": {
+      "main": [[{ "node": "Chờ 3s (17:30)", "type": "main", "index": 0 }]]
+    },
+    "Chờ 3s (17:30)": {
+      "main": [[{ "node": "Gửi lần lượt (17:30)", "type": "main", "index": 0 }]]
+    },
+    "17:45 T2-T6 (Soát chưa Check-out)": {
+      "main": [[{ "node": "Lấy dữ liệu chấm công (17:45)", "type": "main", "index": 0 }]]
+    },
+    "Test thủ công 17:45": {
+      "main": [[{ "node": "Lấy dữ liệu chấm công (17:45)", "type": "main", "index": 0 }]]
+    },
+    "Lấy dữ liệu chấm công (17:45)": {
+      "main": [[{ "node": "Lọc người chưa Check-out & Map Zalo ID", "type": "main", "index": 0 }]]
+    },
+    "Lọc người chưa Check-out & Map Zalo ID": {
+      "main": [[{ "node": "Gửi lần lượt (17:45)", "type": "main", "index": 0 }]]
+    },
+    "Gửi lần lượt (17:45)": {
+      "main": [[], [{ "node": "Gửi DM nhắc Check-out (17:45)", "type": "main", "index": 0 }]]
+    },
+    "Gửi DM nhắc Check-out (17:45)": {
+      "main": [[{ "node": "Chờ 3s (17:45)", "type": "main", "index": 0 }]]
+    },
+    "Chờ 3s (17:45)": {
+      "main": [[{ "node": "Gửi lần lượt (17:45)", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "active": false
+}

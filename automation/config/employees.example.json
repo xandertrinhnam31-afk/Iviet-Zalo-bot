@@ -1,0 +1,26 @@
+{
+  "_note": "Copy file này thành employees.json (hoặc chạy scripts/5-set-iviet-login.sh + scripts/6-sync-zalo-ids.mjs để tự động đồng bộ từ iviet.eu và Zalo). Không commit employees.json thật lên Git.",
+  "employees": [
+    {
+      "ivietId": 1,
+      "name": "Nguyễn Văn A",
+      "email": "a@iviet.eu",
+      "phone": "09xxxxxxxx",
+      "dept": "Phòng Kỹ thuật",
+      "role": "Nhân viên",
+      "zaloUserId": "1234567890123456789",
+      "active": true
+    },
+    {
+      "ivietId": 2,
+      "name": "Trần Thị B (Ví dụ loại trừ nhắc)",
+      "email": "b@iviet.eu",
+      "phone": "09xxxxxxxx",
+      "dept": "Ban Giám đốc",
+      "role": "Admin",
+      "zaloUserId": "9876543210987654321",
+      "active": false,
+      "skipReason": "Excluded by admin"
+    }
+  ]
+}

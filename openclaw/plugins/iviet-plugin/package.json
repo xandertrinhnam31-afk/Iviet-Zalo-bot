@@ -1,0 +1,11 @@
+{
+  "name": "iviet-plugin",
+  "version": "1.0.0",
+  "description": "Native OpenClaw tools for querying live iViet Workspace (iviet.eu) tasks and attendance via local zalobot-bridge",
+  "type": "module",
+  "main": "index.js",
+  "openclaw": {
+    "extensions": ["./index.js"],
+    "runtimeExtensions": ["./index.js"]
+  }
+}
