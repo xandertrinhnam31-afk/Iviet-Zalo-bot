@@ -12,7 +12,7 @@ Hệ thống chatbot nội bộ công ty **iViet** chạy trên **tài khoản Z
         ▼
 [bridge/server.mjs (Node 24 systemd :18799)] ◄─── x-bridge-secret
    ├──► [n8n Docker (:5679)]
-   │       ├── Check-in DM:  08:00 & 08:35 (T2–T6)
+   │       ├── Check-in DM:  08:15 & 08:35 (T2–T6)
    │       ├── Check-out DM: 17:30 & 17:45 (T2–T6)
    │       └── Deadline & Đầu việc DM: 09:00 (T2–T6)
    └──► [OpenClaw Gateway (:18789) + Gemini 3.5 Flash Lite]
@@ -23,7 +23,7 @@ Hệ thống chatbot nội bộ công ty **iViet** chạy trên **tài khoản Z
 ## Tính năng chính
 
 1. **Tự động nhắc chấm công qua DM riêng (T2–T6, `Asia/Ho_Chi_Minh`)**:
-   - **08:00**: Nhắc riêng nhân sự Check-in trước `08:30` *(tự bỏ qua ngày lễ trong `settings.holidays`, người đã chấm sớm, và người đang nghỉ phép/công tác/đi dạy đã duyệt trong `absences`)*.
+   - **08:15**: Nhắc riêng nhân sự Check-in trước `08:30` *(tự bỏ qua ngày lễ trong `settings.holidays`, người đã chấm sớm, và người đang nghỉ phép/công tác/đi dạy đã duyệt trong `absences`)*.
    - **08:35**: Soát lại dữ liệu thật → chỉ DM nhắc lần 2 cho người vẫn chưa Check-in.
    - **17:30**: Nhắc riêng người đã Check-in sáng nhớ Check-out sau `17:30`.
    - **17:45**: Soát lại → chỉ DM nhắc lần 2 cho người đã Check-in sáng nhưng vẫn chưa Check-out.

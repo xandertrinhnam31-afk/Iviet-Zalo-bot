@@ -1,6 +1,6 @@
 {
   "id": "wzMEpjM2y1O82Y1n",
-  "name": "iViet Boss — Chấm công & Báo cáo cuối ngày (08:00/08:35 + 17:30/17:45)",
+  "name": "iViet Boss — Chấm công & Báo cáo cuối ngày (08:15/08:35 + 17:30/17:45)",
   "nodes": [
     {
       "parameters": {
@@ -8,13 +8,13 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 8 * * 1-5"
+              "expression": "15 8 * * 1-5"
             }
           ]
         }
       },
       "id": "a1b2c3d4-0001-4000-8000-000000000001",
-      "name": "08:00 T2-T6 (Nhắc DM Check-in)",
+      "name": "08:15 T2-T6 (Nhắc DM Check-in)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [160, 140]
@@ -22,7 +22,7 @@
     {
       "parameters": {},
       "id": "a1b2c3d4-0001-4000-8000-000000000002",
-      "name": "Test thủ công 08:00",
+      "name": "Test thủ công 08:15",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [160, 300]
@@ -428,10 +428,10 @@
     }
   ],
   "connections": {
-    "08:00 T2-T6 (Nhắc DM Check-in)": {
+    "08:15 T2-T6 (Nhắc DM Check-in)": {
       "main": [[{ "node": "Lấy dữ liệu chấm công (08:00)", "type": "main", "index": 0 }]]
     },
-    "Test thủ công 08:00": {
+    "Test thủ công 08:15": {
       "main": [[{ "node": "Lấy dữ liệu chấm công (08:00)", "type": "main", "index": 0 }]]
     },
     "Lấy dữ liệu chấm công (08:00)": {
