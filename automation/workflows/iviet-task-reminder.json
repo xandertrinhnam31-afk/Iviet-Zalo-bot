@@ -1,5 +1,6 @@
 {
-  "name": "iViet — Nhắc công việc & deadline Zalo (08:45 T2-T6 — Đợt 2)",
+  "id": "OW2wQoYvVXDUKa3j",
+  "name": "iViet Boss — Nhắc Deadline & Đầu việc 09:00 (T2-T6)",
   "nodes": [
     {
       "parameters": {
@@ -7,13 +8,13 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "45 8 * * 1-5"
+              "expression": "0 9 * * 1-5"
             }
           ]
         }
       },
       "id": "b1b2c3d4-0001-4000-8000-000000000001",
-      "name": "08:45 T2-T6 (Nhắc việc)",
+      "name": "09:00 T2-T6 (Nhắc deadline & đầu việc)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [160, 240]
@@ -21,7 +22,7 @@
     {
       "parameters": {},
       "id": "b1b2c3d4-0001-4000-8000-000000000002",
-      "name": "Test thủ công Nhắc việc",
+      "name": "Test thủ công 09:00",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [160, 400]
@@ -44,17 +45,17 @@
         }
       },
       "id": "b1b2c3d4-0001-4000-8000-000000000003",
-      "name": "Lấy công việc từ iviet.eu",
+      "name": "Lấy đầu việc từ iviet.eu",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [420, 320]
     },
     {
       "parameters": {
-        "jsCode": "const fs = require('fs');\n\nconst raw = $input.first().json || {};\nif (raw.isHoliday) return [];\n\nconst assignees = raw.assignees || [];\nlet mapList = [];\ntry {\n  mapList = JSON.parse(fs.readFileSync('/data/iviet/config/employees.json', 'utf8')).employees || [];\n} catch {\n  mapList = [];\n}\n\nconst norm = (s) => String(s || '').normalize('NFC').trim().toLowerCase().replace(/\\s+/g, ' ');\nconst byId = new Map(mapList.filter((e) => e.ivietId != null).map((e) => [String(e.ivietId), e]));\nconst byEmail = new Map(mapList.filter((e) => e.email).map((e) => [norm(e.email), e]));\nconst byName = new Map(mapList.map((e) => [norm(e.name), e]));\n\nconst fmtTask = (t) => `• [${t.project}] ${t.title} (Hạn: ${t.due || '—'})`;\nconst capList = (arr, max = 4) => {\n  const lines = arr.slice(0, max).map(fmtTask);\n  if (arr.length > max) lines.push(`  ... và ${arr.length - max} việc khác`);\n  return lines;\n};\n\nconst out = [];\nfor (const a of assignees) {\n  const emp = (a.id != null ? byId.get(String(a.id)) : null)\n    || (a.email ? byEmail.get(norm(a.email)) : null)\n    || byName.get(norm(a.name));\n  if (!emp || emp.active === false || !emp.zaloUserId) continue;\n\n  const sections = [];\n  if ((a.dueToday || []).length) {\n    sections.push(`🟡 Đến hạn HÔM NAY (${a.dueToday.length}):\\n` + capList(a.dueToday).join('\\n'));\n  }\n  if ((a.overdue || []).length) {\n    sections.push(`🔴 Đang trễ hạn (${a.overdue.length}):\\n` + capList(a.overdue).join('\\n'));\n  }\n  if ((a.dueSoon || []).length) {\n    sections.push(`🔵 Sắp đến hạn 2 ngày tới (${a.dueSoon.length}):\\n` + capList(a.dueSoon).join('\\n'));\n  }\n  if (!sections.length) continue;\n\n  const shortName = String(a.name || '').trim().split(/\\s+/).pop() || a.name;\n  const message = [\n    `📋 Chào ${shortName}, tổng hợp đầu việc cần chú ý hôm nay (${raw.date || ''}):`,\n    '',\n    ...sections,\n    '',\n    '🔗 Xem chi tiết & cập nhật tiến độ: https://iviet.eu'\n  ].join('\\n');\n\n  out.push({\n    json: {\n      target: emp.zaloUserId,\n      isGroup: false,\n      employeeName: a.name,\n      message\n    }\n  });\n}\n\nreturn out;"
+        "jsCode": "const fs = require('fs');\n\nconst raw = $input.first().json || {};\nif (raw.isHoliday) return [];\n\nconst assignees = raw.assignees || [];\nconst days = ['Chủ Nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];\nconst vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);\nconst dayLabel = days[vnNow.getUTCDay()];\n\nlet mapList = [];\ntry {\n  mapList = JSON.parse(fs.readFileSync('/data/iviet/config/employees.json', 'utf8')).employees || [];\n} catch {\n  mapList = [];\n}\n\nconst norm = (s) => String(s || '').normalize('NFC').trim().toLowerCase().replace(/\\s+/g, ' ');\nconst byId = new Map(mapList.filter((e) => e.ivietId != null).map((e) => [String(e.ivietId), e]));\nconst byEmail = new Map(mapList.filter((e) => e.email).map((e) => [norm(e.email), e]));\nconst byName = new Map(mapList.map((e) => [norm(e.name), e]));\n\nconst fmtTask = (t) => `• [${t.project}] ${t.title} (Hạn: ${t.due || '—'})`;\nconst capList = (arr, max = 5) => {\n  const lines = arr.slice(0, max).map(fmtTask);\n  if (arr.length > max) lines.push(`  ... và ${arr.length - max} việc khác`);\n  return lines;\n};\n\nconst out = [];\nfor (const a of assignees) {\n  const emp = (a.id != null ? byId.get(String(a.id)) : null)\n    || (a.email ? byEmail.get(norm(a.email)) : null)\n    || byName.get(norm(a.name));\n  if (!emp || emp.active === false || !emp.zaloUserId) continue;\n\n  const sections = [];\n  if ((a.overdue || []).length) {\n    sections.push(`🔴 TRỄ HẠN (${a.overdue.length}) — xử lý gấp đi nhé:\\n` + capList(a.overdue).join('\\n'));\n  }\n  if ((a.dueToday || []).length) {\n    sections.push(`🟡 ĐẾN HẠN HÔM NAY (${a.dueToday.length}):\\n` + capList(a.dueToday).join('\\n'));\n  }\n  if ((a.dueSoon || []).length) {\n    sections.push(`🔵 SẮP ĐẾN HẠN 2 NGÀY TỚI (${a.dueSoon.length}):\\n` + capList(a.dueSoon).join('\\n'));\n  }\n  if ((a.openOther || []).length) {\n    sections.push(`📌 ĐẦU VIỆC ĐANG MỞ (${a.openOther.length}):\\n` + capList(a.openOther, 4).join('\\n'));\n  }\n  if ((a.pendingReview || []).length) {\n    sections.push(`⏳ ĐANG CHỜ DUYỆT (${a.pendingReview.length}):\\n` + capList(a.pendingReview, 3).join('\\n'));\n  }\n  if (!sections.length) continue;\n\n  const shortName = String(a.name || '').trim().split(/\\s+/).pop() || a.name;\n  const message = [\n    `Ê ${shortName}! Tao là iViet Boss điểm danh deadline 09:00 đây 😎 (${raw.date || ''})`,\n    'Việc nào trễ hạn, việc nào đang mở tao biết hết nhé — nhìn kỹ mà làm việc nghiêm túc vào:',\n    '',\n    ...sections,\n    '',\n    `Xong việc nào cập nhật ngay trên iviet.eu! Chúc mày ${dayLabel} làm việc năng suất 🎉`,\n    '🔗 https://iviet.eu'\n  ].join('\\n');\n\n  out.push({\n    json: {\n      target: emp.zaloUserId,\n      isGroup: false,\n      employeeName: a.name,\n      message\n    }\n  });\n}\n\nreturn out;"
       },
       "id": "b1b2c3d4-0001-4000-8000-000000000004",
-      "name": "Tổng hợp việc theo từng người",
+      "name": "Tổng hợp deadline & đầu việc theo người",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [680, 320]
@@ -91,7 +92,7 @@
         }
       },
       "id": "b1b2c3d4-0001-4000-8000-000000000006",
-      "name": "Gửi DM nhắc công việc",
+      "name": "Gửi DM nhắc deadline 09:00",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [1200, 320]
@@ -109,46 +110,31 @@
     }
   ],
   "connections": {
-    "08:45 T2-T6 (Nhắc việc)": {
-      "main": [
-        [{ "node": "Lấy công việc từ iviet.eu", "type": "main", "index": 0 }]
-      ]
+    "09:00 T2-T6 (Nhắc deadline & đầu việc)": {
+      "main": [[{ "node": "Lấy đầu việc từ iviet.eu", "type": "main", "index": 0 }]]
     },
-    "Test thủ công Nhắc việc": {
-      "main": [
-        [{ "node": "Lấy công việc từ iviet.eu", "type": "main", "index": 0 }]
-      ]
+    "Test thủ công 09:00": {
+      "main": [[{ "node": "Lấy đầu việc từ iviet.eu", "type": "main", "index": 0 }]]
     },
-    "Lấy công việc từ iviet.eu": {
-      "main": [
-        [{ "node": "Tổng hợp việc theo từng người", "type": "main", "index": 0 }]
-      ]
+    "Lấy đầu việc từ iviet.eu": {
+      "main": [[{ "node": "Tổng hợp deadline & đầu việc theo người", "type": "main", "index": 0 }]]
     },
-    "Tổng hợp việc theo từng người": {
-      "main": [
-        [{ "node": "Gửi lần lượt từng người", "type": "main", "index": 0 }]
-      ]
+    "Tổng hợp deadline & đầu việc theo người": {
+      "main": [[{ "node": "Gửi lần lượt từng người", "type": "main", "index": 0 }]]
     },
     "Gửi lần lượt từng người": {
-      "main": [
-        [],
-        [{ "node": "Gửi DM nhắc công việc", "type": "main", "index": 0 }]
-      ]
+      "main": [[], [{ "node": "Gửi DM nhắc deadline 09:00", "type": "main", "index": 0 }]]
     },
-    "Gửi DM nhắc công việc": {
-      "main": [
-        [{ "node": "Chờ 3s (tránh rate limit)", "type": "main", "index": 0 }]
-      ]
+    "Gửi DM nhắc deadline 09:00": {
+      "main": [[{ "node": "Chờ 3s (tránh rate limit)", "type": "main", "index": 0 }]]
     },
     "Chờ 3s (tránh rate limit)": {
-      "main": [
-        [{ "node": "Gửi lần lượt từng người", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Gửi lần lượt từng người", "type": "main", "index": 0 }]]
     }
   },
   "settings": {
     "executionOrder": "v1",
     "timezone": "Asia/Ho_Chi_Minh"
   },
-  "active": false
+  "active": true
 }

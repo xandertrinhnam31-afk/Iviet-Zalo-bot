@@ -242,7 +242,7 @@ async function fetchLiveTasks(dateStr) {
     else if (due && due < today) bucket = "overdue";
     else if (due && due === today) bucket = "dueToday";
     else if (due && due <= soonDate) bucket = "dueSoon";
-    else continue;
+    else bucket = "openOther";
 
     if (!byAssignee.has(p.id)) {
       byAssignee.set(p.id, {
@@ -253,6 +253,7 @@ async function fetchLiveTasks(dateStr) {
         overdue: [],
         dueToday: [],
         dueSoon: [],
+        openOther: [],
         pendingReview: [],
       });
     }

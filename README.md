@@ -14,7 +14,7 @@ Hệ thống chatbot nội bộ công ty **iViet** chạy trên **tài khoản Z
    ├──► [n8n Docker (:5679)]
    │       ├── Check-in DM:  08:00 & 08:35 (T2–T6)
    │       ├── Check-out DM: 17:30 & 17:45 (T2–T6)
-   │       └── Task DM (Đợt 2): 08:45 (T2–T6)
+   │       └── Deadline & Đầu việc DM: 09:00 (T2–T6)
    └──► [OpenClaw Gateway (:18789) + Gemini 3.5 Flash Lite]
            ├── Plugin `zaloclaw` (Zalo cá nhân qua zca-js)
            └── Plugin `iviet` (`iviet_my_brief`, `iviet_attendance_today`)
@@ -28,12 +28,12 @@ Hệ thống chatbot nội bộ công ty **iViet** chạy trên **tài khoản Z
    - **17:30**: Nhắc riêng người đã Check-in sáng nhớ Check-out sau `17:30`.
    - **17:45**: Soát lại → chỉ DM nhắc lần 2 cho người đã Check-in sáng nhưng vẫn chưa Check-out.
    - Gửi lần lượt từng người (giãn cách 3 giây) để an toàn rate limit Zalo; hỗ trợ loại trừ nhân sự bằng `"active": false` trong `employees.json`.
-2. **Trợ lý AI Zalo của iViet (Gemini 3.5 Flash Lite)**:
+2. **iViet Boss 😎 (Gemini 3.5 Flash Lite)**:
    - Trả lời tự động quy định giờ làm việc, chấm công GPS 100m, chấm công tác ngoài VP (`openclaw/workspace/COMPANY_FAQ.md`).
    - Tra cứu trực tiếp dữ liệu thật từ `iviet.eu` qua 2 native tools (`iviet_my_brief`, `iviet_attendance_today`): *"công việc của tôi hôm nay"*, *"việc trễ hạn"*, *"tôi chấm công chưa"*, *"hôm nay ai chưa chấm công?"*.
    - Hỗ trợ `allowFrom` / `denyFrom` để kiểm soát quyền chat.
 3. **Nhắc công việc & deadline (Đợt 2)**:
-   - Workflow `automation/workflows/iviet-task-reminder.json` tổng hợp việc đến hạn hôm nay / trễ hạn / sắp đến hạn 2 ngày tới vào `08:45` T2–T6.
+   - Workflow `automation/workflows/iviet-task-reminder.json` tổng hợp việc đến hạn hôm nay / trễ hạn / sắp đến hạn 2 ngày tới vào `09:00` T2–T6.
 
 ---
 
