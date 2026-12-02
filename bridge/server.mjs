@@ -232,6 +232,7 @@ async function fetchLiveTasks(dateStr) {
   const profById = new Map(profiles.map((p) => [p.id, p]));
   const custById = new Map(customers.map((c) => [c.id, c.name]));
 
+  const findEmp = loadEmpMap();
   const byAssignee = new Map();
   for (const t of tasks) {
     const p = profById.get(t.assignee);
@@ -245,11 +246,14 @@ async function fetchLiveTasks(dateStr) {
     else bucket = "openOther";
 
     if (!byAssignee.has(p.id)) {
+      const emp = findEmp(p);
       byAssignee.set(p.id, {
         id: p.id,
         name: p.name,
         email: p.email || "",
         phone: p.phone || "",
+        zaloUserId: emp?.zaloUserId || "",
+        active: emp ? emp.active !== false : true,
         overdue: [],
         dueToday: [],
         dueSoon: [],
@@ -279,6 +283,22 @@ async function fetchLiveTasks(dateStr) {
 
 const EMP_MAP_PATH = process.env.EMP_MAP_PATH || "/mnt/c/Users/admin/Desktop/IViet/Zalobot/zaloclaw/automation/config/employees.json";
 const normTxt = (s) => String(s || "").normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+
+function loadEmpMap() {
+  try {
+    const list = JSON.parse(fs.readFileSync(EMP_MAP_PATH, "utf8")).employees || [];
+    const byId = new Map(list.filter((e) => e.ivietId != null).map((e) => [String(e.ivietId), e]));
+    const byEmail = new Map(list.filter((e) => e.email).map((e) => [normTxt(e.email), e]));
+    const byName = new Map(list.map((e) => [normTxt(e.name), e]));
+    return (p) => (p.id != null ? byId.get(String(p.id)) : null)
+      || (p.email ? byEmail.get(normTxt(p.email)) : null)
+      || byName.get(normTxt(p.name))
+      || null;
+  } catch {
+    return () => null;
+  }
+}
+
 
 async function fetchPersonBrief({ zaloId, name, dateStr }) {
   const today = /^\d{4}-\d{2}-\d{2}$/.test(dateStr || "") ? dateStr : todayIsoVn();

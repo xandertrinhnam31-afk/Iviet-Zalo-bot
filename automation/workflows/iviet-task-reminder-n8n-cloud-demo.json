@@ -1,0 +1,180 @@
+{
+  "name": "iViet Boss — Demo Nhắc Việc Zalo (n8n Cloud, Không LLM)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "c1d2e3f4-0001-4000-8000-000000000001",
+      "name": "09:00 T2-T6 (Nhắc việc)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [140, 220]
+    },
+    {
+      "parameters": {},
+      "id": "c1d2e3f4-0001-4000-8000-000000000002",
+      "name": "Bấm chạy Demo ngay",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [140, 380]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "bridgeUrl",
+              "value": "https://YOUR-TUNNEL.trycloudflare.com",
+              "type": "string"
+            },
+            {
+              "id": "cfg-2",
+              "name": "bridgeSecret",
+              "value": "PASTE_YOUR_BRIDGE_SECRET_HERE",
+              "type": "string"
+            },
+            {
+              "id": "cfg-3",
+              "name": "demoMode",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg-4",
+              "name": "demoTargetZaloId",
+              "value": "PASTE_YOUR_ZALO_USER_ID",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c1d2e3f4-0001-4000-8000-000000000003",
+      "name": "Cấu hình Demo (Config)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [380, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.bridgeUrl.replace(/\\/+$/, '') + '/iviet/tasks/summary' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $json.bridgeSecret }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "c1d2e3f4-0001-4000-8000-000000000004",
+      "name": "Lấy công việc từ iviet.eu",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [620, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Cấu hình Demo (Config)').first().json;\nconst raw = $input.first().json || {};\nif (raw.isHoliday) return [];\n\nconst assignees = raw.assignees || [];\nconst demoMode = Boolean(cfg.demoMode);\nconst demoTarget = String(cfg.demoTargetZaloId || '').trim();\n\nconst days = ['Chủ Nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];\nconst vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);\nconst dayLabel = days[vnNow.getUTCDay()];\n\nconst fmtTask = (t) => `• [${t.project}] ${t.title} (Hạn: ${t.due || '—'})`;\nconst capList = (arr, max = 5) => {\n  const lines = arr.slice(0, max).map(fmtTask);\n  if (arr.length > max) lines.push(`  ... và ${arr.length - max} việc khác`);\n  return lines;\n};\n\nconst buildMessage = (a) => {\n  const sections = [];\n  if ((a.overdue || []).length) {\n    sections.push(`🔴 TRỄ HẠN (${a.overdue.length}) — xử lý gấp đi nhé:\\n` + capList(a.overdue).join('\\n'));\n  }\n  if ((a.dueToday || []).length) {\n    sections.push(`🟡 ĐẾN HẠN HÔM NAY (${a.dueToday.length}):\\n` + capList(a.dueToday).join('\\n'));\n  }\n  if ((a.dueSoon || []).length) {\n    sections.push(`🔵 SẮP ĐẾN HẠN 2 NGÀY TỚI (${a.dueSoon.length}):\\n` + capList(a.dueSoon).join('\\n'));\n  }\n  if ((a.openOther || []).length) {\n    sections.push(`📌 ĐẦU VIỆC ĐANG MỞ (${a.openOther.length}):\\n` + capList(a.openOther, 4).join('\\n'));\n  }\n  if ((a.pendingReview || []).length) {\n    sections.push(`⏳ ĐANG CHỜ DUYỆT (${a.pendingReview.length}):\\n` + capList(a.pendingReview, 3).join('\\n'));\n  }\n  if (!sections.length) return null;\n\n  const shortName = String(a.name || '').trim().split(/\\s+/).pop() || a.name;\n  return [\n    `Ê ${shortName}! Tao là iViet Boss điểm danh deadline 09:00 đây 😎 (${raw.date || ''})`,\n    'Việc nào trễ hạn, việc nào đang mở tao biết hết nhé — nhìn kỹ mà làm việc nghiêm túc vào:',\n    '',\n    ...sections,\n    '',\n    `Xong việc nào cập nhật ngay trên iviet.eu! Chúc mày ${dayLabel} làm việc năng suất 🎉`,\n    '🔗 https://iviet.eu'\n  ].join('\\n');\n};\n\nif (demoMode) {\n  if (!demoTarget || demoTarget.startsWith('PASTE_')) {\n    throw new Error('Demo Mode đang bật: vui lòng điền demoTargetZaloId trong node Cấu hình Demo (Config).');\n  }\n  const picked = assignees.find((a) => String(a.zaloUserId || '') === demoTarget)\n    || assignees.find((a) => a.active !== false)\n    || assignees[0];\n  if (!picked) return [];\n  const message = buildMessage(picked);\n  if (!message) return [];\n  return [{\n    json: {\n      target: demoTarget,\n      isGroup: false,\n      employeeName: `${picked.name} (DEMO)`,\n      message\n    }\n  }];\n}\n\nconst out = [];\nfor (const a of assignees) {\n  if (a.active === false || !a.zaloUserId) continue;\n  const message = buildMessage(a);\n  if (!message) continue;\n  out.push({\n    json: {\n      target: String(a.zaloUserId),\n      isGroup: false,\n      employeeName: a.name,\n      message\n    }\n  });\n}\nreturn out;"
+      },
+      "id": "c1d2e3f4-0001-4000-8000-000000000005",
+      "name": "Lọc & Soạn tin nhắc việc (Không LLM)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "c1d2e3f4-0001-4000-8000-000000000006",
+      "name": "Gửi lần lượt từng người",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [1100, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Cấu hình Demo (Config)').first().json.bridgeUrl.replace(/\\/+$/, '') + '/send' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-bridge-secret",
+              "value": "={{ $('Cấu hình Demo (Config)').first().json.bridgeSecret }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: $json.target, isGroup: false, employeeName: $json.employeeName, message: $json.message }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "c1d2e3f4-0001-4000-8000-000000000007",
+      "name": "Gửi Zalo DM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "c1d2e3f4-0001-4000-8000-000000000008",
+      "name": "Chờ 3s (tránh rate limit)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1580, 300]
+    }
+  ],
+  "connections": {
+    "09:00 T2-T6 (Nhắc việc)": {
+      "main": [[{ "node": "Cấu hình Demo (Config)", "type": "main", "index": 0 }]]
+    },
+    "Bấm chạy Demo ngay": {
+      "main": [[{ "node": "Cấu hình Demo (Config)", "type": "main", "index": 0 }]]
+    },
+    "Cấu hình Demo (Config)": {
+      "main": [[{ "node": "Lấy công việc từ iviet.eu", "type": "main", "index": 0 }]]
+    },
+    "Lấy công việc từ iviet.eu": {
+      "main": [[{ "node": "Lọc & Soạn tin nhắc việc (Không LLM)", "type": "main", "index": 0 }]]
+    },
+    "Lọc & Soạn tin nhắc việc (Không LLM)": {
+      "main": [[{ "node": "Gửi lần lượt từng người", "type": "main", "index": 0 }]]
+    },
+    "Gửi lần lượt từng người": {
+      "main": [[], [{ "node": "Gửi Zalo DM", "type": "main", "index": 0 }]]
+    },
+    "Gửi Zalo DM": {
+      "main": [[{ "node": "Chờ 3s (tránh rate limit)", "type": "main", "index": 0 }]]
+    },
+    "Chờ 3s (tránh rate limit)": {
+      "main": [[{ "node": "Gửi lần lượt từng người", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "active": false
+}
